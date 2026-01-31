@@ -18,6 +18,10 @@ public final class SwiftStudioServer: @unchecked Sendable {
     private let templateTools: TemplateTools
     private let qualityTools: QualityTools
     private let documentationTools: DocumentationTools
+    private let workspaceTools: WorkspaceTools
+    private let packageTools: PackageTools
+    private let xcconfigTools: XCConfigTools
+    private let cicdTools: CICDTools
 
     public init() {
         self.projectTools = ProjectTools()
@@ -28,6 +32,10 @@ public final class SwiftStudioServer: @unchecked Sendable {
         self.templateTools = TemplateTools()
         self.qualityTools = QualityTools()
         self.documentationTools = DocumentationTools()
+        self.workspaceTools = WorkspaceTools()
+        self.packageTools = PackageTools()
+        self.xcconfigTools = XCConfigTools()
+        self.cicdTools = CICDTools()
     }
 
     /// Run the server using stdio transport
@@ -775,6 +783,322 @@ public final class SwiftStudioServer: @unchecked Sendable {
             outputPath: outputPath,
             fromTag: fromTag,
             toTag: toTag
+        )
+    }
+
+    // MARK: - Workspace Tools
+
+    /// List all projects in a workspace
+    @MCPTool(description: "List all projects in an Xcode workspace")
+    public func workspace_list_projects(
+        workspacePath: String
+    ) async throws -> String {
+        try await workspaceTools.listProjects(workspacePath: workspacePath)
+    }
+
+    /// Add a project to a workspace
+    @MCPTool(description: "Add an Xcode project to a workspace")
+    public func workspace_add_project(
+        workspacePath: String,
+        projectPath: String,
+        groupName: String? = nil
+    ) async throws -> String {
+        try await workspaceTools.addProject(
+            workspacePath: workspacePath,
+            projectPath: projectPath,
+            groupName: groupName
+        )
+    }
+
+    /// Remove a project from a workspace
+    @MCPTool(description: "Remove a project from an Xcode workspace")
+    public func workspace_remove_project(
+        workspacePath: String,
+        projectPath: String
+    ) async throws -> String {
+        try await workspaceTools.removeProject(
+            workspacePath: workspacePath,
+            projectPath: projectPath
+        )
+    }
+
+    /// Create a new workspace
+    @MCPTool(description: "Create a new Xcode workspace with projects")
+    public func workspace_create(
+        workspacePath: String,
+        projectPaths: String
+    ) async throws -> String {
+        let paths = projectPaths.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        return try await workspaceTools.createWorkspace(
+            workspacePath: workspacePath,
+            projectPaths: paths
+        )
+    }
+
+    /// Get workspace structure
+    @MCPTool(description: "Get the structure of an Xcode workspace")
+    public func workspace_get_structure(
+        workspacePath: String
+    ) async throws -> String {
+        try await workspaceTools.getStructure(workspacePath: workspacePath)
+    }
+
+    // MARK: - Package Tools
+
+    /// Get Swift package information
+    @MCPTool(description: "Get information about a Swift package")
+    public func package_info(
+        packagePath: String
+    ) async throws -> String {
+        try await packageTools.getInfo(packagePath: packagePath)
+    }
+
+    /// List package dependencies
+    @MCPTool(description: "List Swift package dependencies")
+    public func package_list_dependencies(
+        packagePath: String
+    ) async throws -> String {
+        try await packageTools.listDependencies(packagePath: packagePath)
+    }
+
+    /// Add a dependency to a Swift package
+    @MCPTool(description: "Add a dependency to Package.swift")
+    public func package_add_dependency(
+        packagePath: String,
+        url: String,
+        version: String,
+        targetName: String? = nil
+    ) async throws -> String {
+        try await packageTools.addDependency(
+            packagePath: packagePath,
+            url: url,
+            version: version,
+            targetName: targetName
+        )
+    }
+
+    /// Remove a dependency from a Swift package
+    @MCPTool(description: "Remove a dependency from Package.swift")
+    public func package_remove_dependency(
+        packagePath: String,
+        packageName: String
+    ) async throws -> String {
+        try await packageTools.removeDependency(
+            packagePath: packagePath,
+            packageName: packageName
+        )
+    }
+
+    /// Add a target to a Swift package
+    @MCPTool(description: "Add a target to Package.swift")
+    public func package_add_target(
+        packagePath: String,
+        name: String,
+        type: String = "regular",
+        dependencies: String = "",
+        path: String? = nil
+    ) async throws -> String {
+        let deps = dependencies.isEmpty ? [] : dependencies.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        return try await packageTools.addTarget(
+            packagePath: packagePath,
+            name: name,
+            type: type,
+            dependencies: deps,
+            path: path
+        )
+    }
+
+    /// Update Swift tools version
+    @MCPTool(description: "Update swift-tools-version in Package.swift")
+    public func package_update_tools_version(
+        packagePath: String,
+        version: String
+    ) async throws -> String {
+        try await packageTools.updateToolsVersion(
+            packagePath: packagePath,
+            version: version
+        )
+    }
+
+    /// Resolve package dependencies
+    @MCPTool(description: "Resolve or update Swift package dependencies")
+    public func package_resolve(
+        packagePath: String,
+        update: Bool = false
+    ) async throws -> String {
+        try await packageTools.resolveDependencies(
+            packagePath: packagePath,
+            update: update
+        )
+    }
+
+    // MARK: - XCConfig Tools
+
+    /// Create an xcconfig file
+    @MCPTool(description: "Create a new xcconfig build configuration file")
+    public func xcconfig_create(
+        path: String,
+        settings: String,
+        includeBase: String? = nil
+    ) async throws -> String {
+        // Parse settings from "KEY1=value1,KEY2=value2" format
+        var settingsDict: [String: String] = [:]
+        let pairs = settings.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        for pair in pairs {
+            let parts = pair.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            if parts.count == 2 {
+                settingsDict[parts[0]] = parts[1]
+            }
+        }
+        return try await xcconfigTools.create(
+            path: path,
+            settings: settingsDict,
+            includeBase: includeBase
+        )
+    }
+
+    /// Read an xcconfig file
+    @MCPTool(description: "Read and parse an xcconfig file")
+    public func xcconfig_read(
+        path: String
+    ) async throws -> String {
+        try await xcconfigTools.read(path: path)
+    }
+
+    /// Get a setting from xcconfig
+    @MCPTool(description: "Get a specific setting from an xcconfig file")
+    public func xcconfig_get_setting(
+        path: String,
+        key: String
+    ) async throws -> String {
+        try await xcconfigTools.getSetting(path: path, key: key)
+    }
+
+    /// Set a setting in xcconfig
+    @MCPTool(description: "Set a build setting in an xcconfig file")
+    public func xcconfig_set_setting(
+        path: String,
+        key: String,
+        value: String,
+        condition: String? = nil
+    ) async throws -> String {
+        try await xcconfigTools.setSetting(
+            path: path,
+            key: key,
+            value: value,
+            condition: condition
+        )
+    }
+
+    /// Generate xcconfig from template
+    @MCPTool(description: "Generate xcconfig from a template (debug, release, shared)")
+    public func xcconfig_generate(
+        path: String,
+        template: String,
+        variables: String = ""
+    ) async throws -> String {
+        var vars: [String: String] = [:]
+        if !variables.isEmpty {
+            let pairs = variables.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+            for pair in pairs {
+                let parts = pair.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+                if parts.count == 2 {
+                    vars[parts[0]] = parts[1]
+                }
+            }
+        }
+        return try await xcconfigTools.generate(
+            path: path,
+            template: template,
+            variables: vars
+        )
+    }
+
+    /// Validate xcconfig syntax
+    @MCPTool(description: "Validate xcconfig file syntax")
+    public func xcconfig_validate(
+        path: String
+    ) async throws -> String {
+        try await xcconfigTools.validate(path: path)
+    }
+
+    // MARK: - CI/CD Tools
+
+    /// Generate GitHub Actions workflow
+    @MCPTool(description: "Generate GitHub Actions workflow for Xcode project")
+    public func cicd_github_actions(
+        projectPath: String,
+        outputPath: String,
+        workflowType: String = "build-test",
+        scheme: String? = nil,
+        platform: String = "iOS"
+    ) async throws -> String {
+        try await cicdTools.generateGitHubActions(
+            projectPath: projectPath,
+            outputPath: outputPath,
+            workflowType: workflowType,
+            scheme: scheme,
+            platform: platform
+        )
+    }
+
+    /// Generate Xcode Cloud configuration
+    @MCPTool(description: "Generate Xcode Cloud workflow configuration")
+    public func cicd_xcode_cloud(
+        projectPath: String,
+        outputPath: String,
+        workflowName: String = "CI",
+        actions: String = "build,test"
+    ) async throws -> String {
+        let actionsList = actions.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        return try await cicdTools.generateXcodeCloud(
+            projectPath: projectPath,
+            outputPath: outputPath,
+            workflowName: workflowName,
+            actions: actionsList
+        )
+    }
+
+    /// Generate Fastlane configuration
+    @MCPTool(description: "Generate Fastlane configuration files")
+    public func cicd_fastlane(
+        projectPath: String,
+        outputDir: String,
+        lanes: String = "test,beta,release"
+    ) async throws -> String {
+        let lanesList = lanes.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        return try await cicdTools.generateFastlane(
+            projectPath: projectPath,
+            outputDir: outputDir,
+            lanes: lanesList
+        )
+    }
+
+    /// Generate Makefile
+    @MCPTool(description: "Generate Makefile for common development tasks")
+    public func cicd_makefile(
+        projectPath: String,
+        outputPath: String,
+        projectType: String = "ios"
+    ) async throws -> String {
+        try await cicdTools.generateMakefile(
+            projectPath: projectPath,
+            outputPath: outputPath,
+            projectType: projectType
+        )
+    }
+
+    /// Generate GitLab CI configuration
+    @MCPTool(description: "Generate GitLab CI configuration")
+    public func cicd_gitlab(
+        projectPath: String,
+        outputPath: String,
+        projectType: String = "ios"
+    ) async throws -> String {
+        try await cicdTools.generateGitLabCI(
+            projectPath: projectPath,
+            outputPath: outputPath,
+            projectType: projectType
         )
     }
 }

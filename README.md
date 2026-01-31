@@ -144,6 +144,49 @@ The executable will be at `.build/release/SwiftStudio`.
 | `docs_extract_api` | Extract public API documentation |
 | `docs_generate_changelog` | Generate changelog from git history |
 
+### Workspace Management (5 tools)
+
+| Tool | Description |
+|------|-------------|
+| `workspace_list_projects` | List all projects in a workspace |
+| `workspace_add_project` | Add a project to a workspace |
+| `workspace_remove_project` | Remove a project from workspace |
+| `workspace_create` | Create a new workspace with projects |
+| `workspace_get_structure` | Get workspace structure |
+
+### Swift Package (7 tools)
+
+| Tool | Description |
+|------|-------------|
+| `package_info` | Get Swift package information |
+| `package_list_dependencies` | List package dependencies |
+| `package_add_dependency` | Add dependency to Package.swift |
+| `package_remove_dependency` | Remove dependency from Package.swift |
+| `package_add_target` | Add target to Package.swift |
+| `package_update_tools_version` | Update swift-tools-version |
+| `package_resolve` | Resolve or update dependencies |
+
+### XCConfig (6 tools)
+
+| Tool | Description |
+|------|-------------|
+| `xcconfig_create` | Create new xcconfig file |
+| `xcconfig_read` | Read and parse xcconfig |
+| `xcconfig_get_setting` | Get specific build setting |
+| `xcconfig_set_setting` | Set build setting value |
+| `xcconfig_generate` | Generate from template (debug/release/shared) |
+| `xcconfig_validate` | Validate xcconfig syntax |
+
+### CI/CD (5 tools)
+
+| Tool | Description |
+|------|-------------|
+| `cicd_github_actions` | Generate GitHub Actions workflow |
+| `cicd_xcode_cloud` | Generate Xcode Cloud configuration |
+| `cicd_fastlane` | Generate Fastlane configuration |
+| `cicd_makefile` | Generate Makefile for dev tasks |
+| `cicd_gitlab` | Generate GitLab CI configuration |
+
 ## Example Workflow
 
 ```
@@ -191,7 +234,11 @@ SwiftStudio/
 │       │   ├── LocalizationTools.swift
 │       │   ├── TemplateTools.swift
 │       │   ├── QualityTools.swift
-│       │   └── DocumentationTools.swift
+│       │   ├── DocumentationTools.swift
+│       │   ├── WorkspaceTools.swift
+│       │   ├── PackageTools.swift
+│       │   ├── XCConfigTools.swift
+│       │   └── CICDTools.swift
 │       └── Models/
 │           └── SwiftStudioError.swift
 └── Tests/

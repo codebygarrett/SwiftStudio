@@ -891,4 +891,271 @@ struct SwiftStudioTests {
             try? FileManager.default.removeItem(at: testFile)
         }
     }
+
+    // MARK: - Phase 5: Post-1.0 Tests
+
+    @Suite("PackageTools")
+    struct PackageToolsTests {
+
+        @Test("Swift package info parsing")
+        func packageInfoParsing() async throws {
+            let packageTools = PackageTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let packageDir = tempDir.appendingPathComponent("TestPackage")
+
+            // Create package directory and Package.swift
+            try FileManager.default.createDirectory(at: packageDir, withIntermediateDirectories: true)
+
+            let packageSwift = """
+            // swift-tools-version: 5.9
+            import PackageDescription
+
+            let package = Package(
+                name: "TestPackage",
+                platforms: [.iOS(.v15)],
+                products: [
+                    .library(name: "TestPackage", targets: ["TestPackage"])
+                ],
+                dependencies: [],
+                targets: [
+                    .target(name: "TestPackage")
+                ]
+            )
+            """
+            try packageSwift.write(to: packageDir.appendingPathComponent("Package.swift"), atomically: true, encoding: .utf8)
+
+            // Create minimal source
+            let sourcesDir = packageDir.appendingPathComponent("Sources/TestPackage")
+            try FileManager.default.createDirectory(at: sourcesDir, withIntermediateDirectories: true)
+            try "// placeholder".write(to: sourcesDir.appendingPathComponent("TestPackage.swift"), atomically: true, encoding: .utf8)
+
+            let result = try await packageTools.getInfo(packagePath: packageDir.path)
+
+            #expect(result.contains("TestPackage") || result.contains("Package"))
+
+            // Clean up
+            try? FileManager.default.removeItem(at: packageDir)
+        }
+    }
+
+    @Suite("XCConfigTools")
+    struct XCConfigToolsTests {
+
+        @Test("Create xcconfig file")
+        func createXCConfig() async throws {
+            let xcconfigTools = XCConfigTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let configPath = tempDir.appendingPathComponent("Test.xcconfig").path
+
+            let result = try await xcconfigTools.create(
+                path: configPath,
+                settings: ["SWIFT_VERSION": "5.0", "IPHONEOS_DEPLOYMENT_TARGET": "15.0"],
+                includeBase: nil
+            )
+
+            #expect(result.contains("Test.xcconfig"))
+            #expect(result.contains("Settings: 2"))
+
+            // Verify file was created with correct content
+            let content = try String(contentsOfFile: configPath, encoding: .utf8)
+            #expect(content.contains("SWIFT_VERSION = 5.0"))
+            #expect(content.contains("IPHONEOS_DEPLOYMENT_TARGET = 15.0"))
+
+            // Clean up
+            try? FileManager.default.removeItem(atPath: configPath)
+        }
+
+        @Test("Read xcconfig file")
+        func readXCConfig() async throws {
+            let xcconfigTools = XCConfigTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let configPath = tempDir.appendingPathComponent("Read.xcconfig").path
+
+            let configContent = """
+            // Test config
+            #include "Base.xcconfig"
+
+            SWIFT_VERSION = 5.0
+            DEBUG_INFORMATION_FORMAT = dwarf
+            """
+            try configContent.write(toFile: configPath, atomically: true, encoding: .utf8)
+
+            let result = try await xcconfigTools.read(path: configPath)
+
+            #expect(result.contains("Read.xcconfig"))
+            #expect(result.contains("Base.xcconfig"))
+            #expect(result.contains("SWIFT_VERSION"))
+
+            // Clean up
+            try? FileManager.default.removeItem(atPath: configPath)
+        }
+
+        @Test("Get and set setting")
+        func getSetSetting() async throws {
+            let xcconfigTools = XCConfigTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let configPath = tempDir.appendingPathComponent("Settings.xcconfig").path
+
+            // Create initial config
+            _ = try await xcconfigTools.create(
+                path: configPath,
+                settings: ["SWIFT_VERSION": "5.0"],
+                includeBase: nil
+            )
+
+            // Get setting
+            let value = try await xcconfigTools.getSetting(path: configPath, key: "SWIFT_VERSION")
+            #expect(value == "5.0")
+
+            // Set new setting
+            _ = try await xcconfigTools.setSetting(path: configPath, key: "DEBUG_MODE", value: "YES")
+            let newValue = try await xcconfigTools.getSetting(path: configPath, key: "DEBUG_MODE")
+            #expect(newValue == "YES")
+
+            // Clean up
+            try? FileManager.default.removeItem(atPath: configPath)
+        }
+
+        @Test("Generate from template")
+        func generateFromTemplate() async throws {
+            let xcconfigTools = XCConfigTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let configPath = tempDir.appendingPathComponent("Debug.xcconfig").path
+
+            let result = try await xcconfigTools.generate(
+                path: configPath,
+                template: "debug",
+                variables: ["BUNDLE_ID": "com.test.app"]
+            )
+
+            #expect(result.contains("Debug.xcconfig"))
+
+            let content = try String(contentsOfFile: configPath, encoding: .utf8)
+            #expect(content.contains("DEBUG"))
+            #expect(content.contains("GCC_OPTIMIZATION_LEVEL = 0"))
+
+            // Clean up
+            try? FileManager.default.removeItem(atPath: configPath)
+        }
+
+        @Test("Validate xcconfig")
+        func validateXCConfig() async throws {
+            let xcconfigTools = XCConfigTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let configPath = tempDir.appendingPathComponent("Valid.xcconfig").path
+
+            let validConfig = """
+            // Valid config
+            SWIFT_VERSION = 5.0
+            IPHONEOS_DEPLOYMENT_TARGET = 15.0
+            """
+            try validConfig.write(toFile: configPath, atomically: true, encoding: .utf8)
+
+            let result = try await xcconfigTools.validate(path: configPath)
+            #expect(result.contains("is valid"))
+
+            // Clean up
+            try? FileManager.default.removeItem(atPath: configPath)
+        }
+    }
+
+    @Suite("CICDTools")
+    struct CICDToolsTests {
+
+        @Test("Generate GitHub Actions workflow")
+        func generateGitHubActions() async throws {
+            let cicdTools = CICDTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let workflowPath = tempDir.appendingPathComponent(".github/workflows/ci.yml").path
+
+            let result = try await cicdTools.generateGitHubActions(
+                projectPath: "/path/to/MyApp.xcodeproj",
+                outputPath: workflowPath,
+                workflowType: "build-test",
+                scheme: "MyApp",
+                platform: "iOS"
+            )
+
+            #expect(result.contains("build-test"))
+            #expect(result.contains("MyApp"))
+
+            let content = try String(contentsOfFile: workflowPath, encoding: .utf8)
+            #expect(content.contains("Build and Test"))
+            #expect(content.contains("xcodebuild"))
+            #expect(content.contains("MyApp"))
+
+            // Clean up
+            try? FileManager.default.removeItem(at: tempDir.appendingPathComponent(".github"))
+        }
+
+        @Test("Generate Swift Package workflow")
+        func generateSwiftPackageWorkflow() async throws {
+            let cicdTools = CICDTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let workflowPath = tempDir.appendingPathComponent("spm.yml").path
+
+            let result = try await cicdTools.generateGitHubActions(
+                projectPath: "/path/to/Package",
+                outputPath: workflowPath,
+                workflowType: "swift-package",
+                scheme: nil,
+                platform: "macOS"
+            )
+
+            #expect(result.contains("swift-package"))
+
+            let content = try String(contentsOfFile: workflowPath, encoding: .utf8)
+            #expect(content.contains("swift build"))
+            #expect(content.contains("swift test"))
+
+            // Clean up
+            try? FileManager.default.removeItem(atPath: workflowPath)
+        }
+
+        @Test("Generate Makefile")
+        func generateMakefile() async throws {
+            let cicdTools = CICDTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let makefilePath = tempDir.appendingPathComponent("Makefile").path
+
+            let result = try await cicdTools.generateMakefile(
+                projectPath: "/path/to/MyApp.xcodeproj",
+                outputPath: makefilePath,
+                projectType: "ios"
+            )
+
+            #expect(result.contains("Makefile"))
+
+            let content = try String(contentsOfFile: makefilePath, encoding: .utf8)
+            #expect(content.contains("build:"))
+            #expect(content.contains("test:"))
+            #expect(content.contains("clean:"))
+            #expect(content.contains("xcodebuild"))
+
+            // Clean up
+            try? FileManager.default.removeItem(atPath: makefilePath)
+        }
+
+        @Test("Generate SPM Makefile")
+        func generateSPMMakefile() async throws {
+            let cicdTools = CICDTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let makefilePath = tempDir.appendingPathComponent("SPMMakefile").path
+
+            let result = try await cicdTools.generateMakefile(
+                projectPath: "/path/to/Package",
+                outputPath: makefilePath,
+                projectType: "swift-package"
+            )
+
+            #expect(result.contains("swift-package"))
+
+            let content = try String(contentsOfFile: makefilePath, encoding: .utf8)
+            #expect(content.contains("swift build"))
+            #expect(content.contains("swift test"))
+
+            // Clean up
+            try? FileManager.default.removeItem(atPath: makefilePath)
+        }
+    }
 }
