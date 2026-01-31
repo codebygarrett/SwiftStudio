@@ -565,4 +565,330 @@ struct SwiftStudioTests {
             #expect(result.contains("Variables: Name, Title"))
         }
     }
+
+    // MARK: - Phase 4: Quality & Documentation Tests
+
+    @Suite("QualityTools")
+    struct QualityToolsTests {
+
+        @Test("Organize imports")
+        func organizeImports() async throws {
+            let qualityTools = QualityTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let testFile = tempDir.appendingPathComponent("ImportsTest.swift")
+
+            // Create a file with unorganized imports (actual duplicates)
+            let unorganizedCode = """
+            import MyFramework
+            import SwiftUI
+            import Foundation
+            import Foundation
+            import Combine
+
+            struct ContentView: View {
+                var body: some View {
+                    Text("Hello")
+                }
+            }
+            """
+            try unorganizedCode.write(to: testFile, atomically: true, encoding: .utf8)
+
+            let result = try await qualityTools.organizeImports(filePath: testFile.path)
+
+            #expect(result.contains("Organized imports"))
+            #expect(result.contains("Removed duplicates: 1"))
+
+            // Verify the file was reorganized
+            let content = try String(contentsOf: testFile, encoding: .utf8)
+            let lines = content.components(separatedBy: .newlines)
+
+            // Foundation should come before MyFramework (system first)
+            let foundationIndex = lines.firstIndex { $0.contains("import Foundation") } ?? 0
+            let myFrameworkIndex = lines.firstIndex { $0.contains("import MyFramework") } ?? 0
+            #expect(foundationIndex < myFrameworkIndex)
+
+            // Clean up
+            try? FileManager.default.removeItem(at: testFile)
+        }
+
+        @Test("Modernize syntax")
+        func modernizeSyntax() async throws {
+            let qualityTools = QualityTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let testFile = tempDir.appendingPathComponent("OldSyntax.swift")
+
+            // Create a file with old syntax patterns
+            let oldCode = """
+            import SwiftUI
+
+            struct TestView: View {
+                let name: String?
+
+                var body: some View {
+                    if let name = name {
+                        Text(name)
+                            .foregroundColor(.blue)
+                    }
+                }
+
+                func process() {
+                    guard let name = name else { return }
+                    Task.init {
+                        print(name)
+                    }
+                }
+            }
+            """
+            try oldCode.write(to: testFile, atomically: true, encoding: .utf8)
+
+            let result = try await qualityTools.modernizeSyntax(filePath: testFile.path)
+
+            #expect(result.contains("Modernized"))
+            #expect(result.contains("if let x = x") || result.contains("guard let x = x") || result.contains("foregroundStyle"))
+
+            // Verify the modernization was applied
+            let content = try String(contentsOf: testFile, encoding: .utf8)
+            #expect(content.contains(".foregroundStyle("))
+            #expect(!content.contains(".foregroundColor("))
+
+            // Clean up
+            try? FileManager.default.removeItem(at: testFile)
+        }
+
+        @Test("Suggest refactor - file length")
+        func suggestRefactorFileLength() async throws {
+            let qualityTools = QualityTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let testFile = tempDir.appendingPathComponent("LongFile.swift")
+
+            // Create a file that's too long (over 500 lines)
+            var longCode = "import Foundation\n\n"
+            for i in 1...600 {
+                longCode += "// Line \(i)\n"
+            }
+            try longCode.write(to: testFile, atomically: true, encoding: .utf8)
+
+            let result = try await qualityTools.suggestRefactor(filePath: testFile.path)
+
+            #expect(result.contains("Refactoring Suggestions"))
+            #expect(result.contains("600 lines") || result.contains("Split File"))
+
+            // Clean up
+            try? FileManager.default.removeItem(at: testFile)
+        }
+
+        @Test("Suggest refactor - force unwraps")
+        func suggestRefactorForceUnwraps() async throws {
+            let qualityTools = QualityTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let testFile = tempDir.appendingPathComponent("ForceUnwraps.swift")
+
+            // Create a file with many force unwraps
+            let unsafeCode = """
+            import Foundation
+
+            struct Unsafe {
+                let dict: [String: String]
+
+                func process() -> String {
+                    let a = dict["a"]!
+                    let b = dict["b"]!
+                    let c = dict["c"]!
+                    let d = dict["d"]!
+                    let e = dict["e"]!
+                    let f = dict["f"]!
+                    return a + b + c + d + e + f
+                }
+            }
+            """
+            try unsafeCode.write(to: testFile, atomically: true, encoding: .utf8)
+
+            let result = try await qualityTools.suggestRefactor(filePath: testFile.path)
+
+            #expect(result.contains("force unwrap") || result.contains("Force Unwrap"))
+
+            // Clean up
+            try? FileManager.default.removeItem(at: testFile)
+        }
+
+        @Test("No suggestions for clean file")
+        func noSuggestionsCleanFile() async throws {
+            let qualityTools = QualityTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let testFile = tempDir.appendingPathComponent("CleanFile.swift")
+
+            // Create a clean, well-structured file
+            let cleanCode = """
+            import Foundation
+
+            /// A simple model
+            public struct User {
+                let id: UUID
+                let name: String
+
+                init(id: UUID = UUID(), name: String) {
+                    self.id = id
+                    self.name = name
+                }
+            }
+            """
+            try cleanCode.write(to: testFile, atomically: true, encoding: .utf8)
+
+            let result = try await qualityTools.suggestRefactor(filePath: testFile.path)
+
+            #expect(result.contains("No refactoring suggestions"))
+
+            // Clean up
+            try? FileManager.default.removeItem(at: testFile)
+        }
+    }
+
+    @Suite("DocumentationTools")
+    struct DocumentationToolsTests {
+
+        @Test("Generate function documentation header")
+        func generateFunctionHeader() async throws {
+            let docTools = DocumentationTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let testFile = tempDir.appendingPathComponent("FunctionDoc.swift")
+
+            let code = """
+            import Foundation
+
+            public func calculateTotal(items: [Item], discount: Double) -> Double {
+                return 0.0
+            }
+            """
+            try code.write(to: testFile, atomically: true, encoding: .utf8)
+
+            let result = try await docTools.generateHeader(filePath: testFile.path, lineNumber: 3)
+
+            #expect(result.contains("///"))
+            #expect(result.contains("Parameter items"))
+            #expect(result.contains("Parameter discount"))
+            #expect(result.contains("Returns"))
+
+            // Clean up
+            try? FileManager.default.removeItem(at: testFile)
+        }
+
+        @Test("Generate type documentation header")
+        func generateTypeHeader() async throws {
+            let docTools = DocumentationTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let testFile = tempDir.appendingPathComponent("TypeDoc.swift")
+
+            let code = """
+            import Foundation
+
+            public struct UserProfile {
+                let name: String
+            }
+            """
+            try code.write(to: testFile, atomically: true, encoding: .utf8)
+
+            let result = try await docTools.generateHeader(filePath: testFile.path, lineNumber: 3)
+
+            #expect(result.contains("///"))
+            #expect(result.contains("Overview") || result.contains("Example"))
+
+            // Clean up
+            try? FileManager.default.removeItem(at: testFile)
+        }
+
+        @Test("Validate documentation coverage")
+        func validateCoverage() async throws {
+            let docTools = DocumentationTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let testDir = tempDir.appendingPathComponent("CoverageTest")
+            try FileManager.default.createDirectory(at: testDir, withIntermediateDirectories: true)
+
+            // Create files with mixed documentation
+            let documentedFile = """
+            import Foundation
+
+            /// A documented struct
+            public struct Documented {
+                /// A documented property
+                public var value: Int
+            }
+            """
+            try documentedFile.write(to: testDir.appendingPathComponent("Documented.swift"), atomically: true, encoding: .utf8)
+
+            let undocumentedFile = """
+            import Foundation
+
+            public struct Undocumented {
+                public var value: Int
+                public func process() {}
+            }
+            """
+            try undocumentedFile.write(to: testDir.appendingPathComponent("Undocumented.swift"), atomically: true, encoding: .utf8)
+
+            let result = try await docTools.validateCoverage(path: testDir.path)
+
+            #expect(result.contains("Documentation Coverage Report"))
+            #expect(result.contains("Coverage:"))
+            #expect(result.contains("Undocumented Items") || result.contains("Missing documentation"))
+
+            // Clean up
+            try? FileManager.default.removeItem(at: testDir)
+        }
+
+        @Test("Extract public API")
+        func extractAPI() async throws {
+            let docTools = DocumentationTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let testFile = tempDir.appendingPathComponent("PublicAPI.swift")
+
+            let code = """
+            import Foundation
+
+            /// A user model
+            public struct User {
+                /// The user's unique identifier
+                public var id: UUID
+
+                /// Creates a new user
+                public func create() -> User { self }
+            }
+
+            private struct Internal {}
+            """
+            try code.write(to: testFile, atomically: true, encoding: .utf8)
+
+            let result = try await docTools.extractAPI(path: testFile.path, format: "markdown")
+
+            #expect(result.contains("User"))
+            #expect(result.contains("create"))
+            #expect(!result.contains("Internal")) // Private should not appear
+
+            // Clean up
+            try? FileManager.default.removeItem(at: testFile)
+        }
+
+        @Test("Extract API as JSON")
+        func extractAPIJSON() async throws {
+            let docTools = DocumentationTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let testFile = tempDir.appendingPathComponent("APIJson.swift")
+
+            let code = """
+            import Foundation
+
+            /// Test function
+            public func testFunc() {}
+            """
+            try code.write(to: testFile, atomically: true, encoding: .utf8)
+
+            let result = try await docTools.extractAPI(path: testFile.path, format: "json")
+
+            #expect(result.contains("testFunc"))
+            #expect(result.contains("{"))
+            #expect(result.contains("}"))
+
+            // Clean up
+            try? FileManager.default.removeItem(at: testFile)
+        }
+    }
 }

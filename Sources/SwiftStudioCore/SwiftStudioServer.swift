@@ -16,6 +16,8 @@ public final class SwiftStudioServer: @unchecked Sendable {
     private let assetTools: AssetTools
     private let localizationTools: LocalizationTools
     private let templateTools: TemplateTools
+    private let qualityTools: QualityTools
+    private let documentationTools: DocumentationTools
 
     public init() {
         self.projectTools = ProjectTools()
@@ -24,6 +26,8 @@ public final class SwiftStudioServer: @unchecked Sendable {
         self.assetTools = AssetTools()
         self.localizationTools = LocalizationTools()
         self.templateTools = TemplateTools()
+        self.qualityTools = QualityTools()
+        self.documentationTools = DocumentationTools()
     }
 
     /// Run the server using stdio transport
@@ -643,6 +647,134 @@ public final class SwiftStudioServer: @unchecked Sendable {
         try await localizationTools.importXLIFF(
             xliffPath: xliffPath,
             catalogPath: catalogPath
+        )
+    }
+
+    // MARK: - Quality Tools
+
+    /// Run SwiftLint on source files
+    @MCPTool(description: "Run SwiftLint on Swift source files")
+    public func lint_check(
+        path: String,
+        configPath: String? = nil,
+        fix: Bool = false
+    ) async throws -> String {
+        try await qualityTools.lintCheck(
+            path: path,
+            configPath: configPath,
+            fix: fix
+        )
+    }
+
+    /// Format code using swift-format
+    @MCPTool(description: "Format Swift code using swift-format")
+    public func format_code(
+        path: String,
+        configPath: String? = nil,
+        inPlace: Bool = false
+    ) async throws -> String {
+        try await qualityTools.formatCode(
+            path: path,
+            configPath: configPath,
+            inPlace: inPlace
+        )
+    }
+
+    /// Organize imports in a Swift file
+    @MCPTool(description: "Sort and deduplicate imports in a Swift file")
+    public func organize_imports(
+        filePath: String
+    ) async throws -> String {
+        try await qualityTools.organizeImports(filePath: filePath)
+    }
+
+    /// Modernize Swift syntax
+    @MCPTool(description: "Update code to modern Swift syntax patterns")
+    public func modernize_syntax(
+        filePath: String
+    ) async throws -> String {
+        try await qualityTools.modernizeSyntax(filePath: filePath)
+    }
+
+    /// Check Swift 6 concurrency safety
+    @MCPTool(description: "Validate Swift 6 concurrency safety")
+    public func check_concurrency(
+        path: String
+    ) async throws -> String {
+        try await qualityTools.checkConcurrency(path: path)
+    }
+
+    /// Suggest refactoring opportunities
+    @MCPTool(description: "Analyze code and suggest refactoring opportunities")
+    public func suggest_refactor(
+        filePath: String
+    ) async throws -> String {
+        try await qualityTools.suggestRefactor(filePath: filePath)
+    }
+
+    // MARK: - Documentation Tools
+
+    /// Generate documentation header
+    @MCPTool(description: "Generate a documentation comment for a function or type")
+    public func docs_generate_header(
+        filePath: String,
+        lineNumber: Int
+    ) async throws -> String {
+        try await documentationTools.generateHeader(
+            filePath: filePath,
+            lineNumber: lineNumber
+        )
+    }
+
+    /// Validate documentation coverage
+    @MCPTool(description: "Check documentation coverage for public APIs")
+    public func docs_validate(
+        path: String
+    ) async throws -> String {
+        try await documentationTools.validateCoverage(path: path)
+    }
+
+    /// Generate README from public API
+    @MCPTool(description: "Create a README file from public API documentation")
+    public func docs_generate_readme(
+        path: String,
+        outputPath: String,
+        title: String,
+        description: String
+    ) async throws -> String {
+        try await documentationTools.generateReadme(
+            path: path,
+            outputPath: outputPath,
+            title: title,
+            description: description
+        )
+    }
+
+    /// Extract public API documentation
+    @MCPTool(description: "Extract public API from Swift source files")
+    public func docs_extract_api(
+        path: String,
+        format: String = "markdown"
+    ) async throws -> String {
+        try await documentationTools.extractAPI(
+            path: path,
+            format: format
+        )
+    }
+
+    /// Generate changelog from git history
+    @MCPTool(description: "Generate a changelog from git commit history")
+    public func docs_generate_changelog(
+        repoPath: String,
+        outputPath: String,
+        fromTag: String? = nil,
+        toTag: String? = nil
+    ) async throws -> String {
+        try await documentationTools.generateChangelog(
+            repoPath: repoPath,
+            outputPath: outputPath,
+            fromTag: fromTag,
+            toTag: toTag
         )
     }
 }

@@ -123,6 +123,27 @@ The executable will be at `.build/release/SwiftStudio`.
 | `strings_export_xliff` | Export to XLIFF for translation |
 | `strings_import_xliff` | Import translations from XLIFF |
 
+### Code Quality (6 tools)
+
+| Tool | Description |
+|------|-------------|
+| `lint_check` | Run SwiftLint on source files |
+| `format_code` | Format code using swift-format |
+| `organize_imports` | Sort and deduplicate imports |
+| `modernize_syntax` | Update to modern Swift patterns |
+| `check_concurrency` | Validate Swift 6 concurrency safety |
+| `suggest_refactor` | Suggest refactoring opportunities |
+
+### Documentation (5 tools)
+
+| Tool | Description |
+|------|-------------|
+| `docs_generate_header` | Generate doc comment for function/type |
+| `docs_validate` | Check documentation coverage |
+| `docs_generate_readme` | Create README from public API |
+| `docs_extract_api` | Extract public API documentation |
+| `docs_generate_changelog` | Generate changelog from git history |
+
 ## Example Workflow
 
 ```
@@ -168,7 +189,9 @@ SwiftStudio/
 │       │   ├── PlistTools.swift
 │       │   ├── AssetTools.swift
 │       │   ├── LocalizationTools.swift
-│       │   └── TemplateTools.swift
+│       │   ├── TemplateTools.swift
+│       │   ├── QualityTools.swift
+│       │   └── DocumentationTools.swift
 │       └── Models/
 │           └── SwiftStudioError.swift
 └── Tests/
