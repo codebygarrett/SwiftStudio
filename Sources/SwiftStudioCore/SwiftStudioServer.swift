@@ -5,8 +5,8 @@ import SwiftMCP
 ///
 /// Provides code generation, project manipulation, and developer intelligence
 /// for macOS and iOS development. Designed to complement XcodeBuildMCP.
-@MCPServer
-public final class SwiftStudioServer: @unchecked Sendable {
+@MCPServer(name: "SwiftStudio", version: "1.0.0")
+public actor SwiftStudioServer {
 
     // MARK: - Tool Instances
 
