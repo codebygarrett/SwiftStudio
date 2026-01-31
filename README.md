@@ -1,0 +1,150 @@
+# SwiftStudio MCP
+
+Native Apple development MCP server focused on **code generation, project manipulation, and developer intelligence** for macOS and iOS development.
+
+## Overview
+
+SwiftStudio complements [XcodeBuildMCP](https://github.com/nickcranium/xcodebuildmcp) (build/run/debug) by providing the studio tooling AI agents need to write quality native code.
+
+| MCP Server | Focus |
+|------------|-------|
+| **XcodeBuildMCP** | Build, test, debug, simulator control |
+| **SwiftStudio** | Code generation, project manipulation, assets, metadata |
+
+## Installation
+
+### Claude Code
+
+```bash
+claude mcp add swift-studio -- /path/to/SwiftStudio
+```
+
+### Manual Configuration
+
+Add to your MCP settings:
+
+```json
+{
+  "mcpServers": {
+    "swift-studio": {
+      "command": "/path/to/SwiftStudio",
+      "args": []
+    }
+  }
+}
+```
+
+## Building
+
+```bash
+swift build -c release
+```
+
+The executable will be at `.build/release/SwiftStudio`.
+
+## Tools
+
+### Project Manipulation (8 tools)
+
+| Tool | Description |
+|------|-------------|
+| `project_add_file` | Add Swift/resource file to target |
+| `project_remove_file` | Remove file from project |
+| `project_add_target` | Add app extension, widget, test target |
+| `project_list_targets` | List targets with configurations |
+| `project_get_structure` | Return project file tree |
+| `project_add_framework` | Link framework to target |
+| `project_set_build_setting` | Modify build settings |
+| `project_add_capability` | Enable entitlements (push, iCloud, etc.) |
+
+### Code Generation (9 tools)
+
+| Tool | Description |
+|------|-------------|
+| `generate_swiftui_view` | SwiftUI view with optional ViewModel |
+| `generate_viewmodel` | Observable/ObservableObject class |
+| `generate_swiftdata_model` | @Model class with relationships |
+| `generate_api_client` | Async/await network client |
+| `generate_protocol` | Protocol with default extension |
+| `generate_test_file` | XCTest or Swift Testing scaffold |
+| `generate_widget` | WidgetKit timeline + views |
+| `generate_app_intent` | AppIntent for Shortcuts/Siri |
+
+### Plist & Metadata (6 tools)
+
+| Tool | Description |
+|------|-------------|
+| `plist_get` | Read plist value |
+| `plist_set` | Write plist value |
+| `plist_add_url_scheme` | Register URL scheme |
+| `plist_add_usage_description` | Add privacy string |
+| `version_get` | Read current versions |
+| `version_bump` | Increment version/build |
+
+### Asset Management (5 tools)
+
+| Tool | Description |
+|------|-------------|
+| `assets_add_image` | Add image with 1x/2x/3x variants |
+| `assets_add_color` | Add color set (light/dark) |
+| `assets_list` | List catalog contents |
+| `assets_validate` | Check for missing variants |
+| `assets_export_constants` | Generate Swift constants |
+
+## Example Workflow
+
+```
+User: "Add a profile widget to my app"
+
+Claude orchestrates:
+1. SwiftStudio: generate_widget(name: "ProfileWidget", ...)
+2. SwiftStudio: project_add_file(filePath: "ProfileWidget.swift", ...)
+3. SwiftStudio: project_add_target(targetType: "widget", ...)
+4. SwiftStudio: assets_add_image(name: "widget-background", ...)
+5. XcodeBuildMCP: build_sim(scheme: "ProfileWidgetExtension")
+6. XcodeBuildMCP: build_run_sim() → verify in simulator
+```
+
+## Technology Stack
+
+- **Foundation**: [SwiftMCP](https://github.com/Cocoanetics/SwiftMCP) (Cocoanetics)
+- **Project Manipulation**: [XcodeProj](https://github.com/tuist/xcodeproj) (Tuist)
+- **Code Generation**: [swift-syntax](https://github.com/swiftlang/swift-syntax)
+- **Platform**: macOS 14+, Swift 6.0+
+
+## Development
+
+### Running Tests
+
+```bash
+swift test
+```
+
+### Project Structure
+
+```
+SwiftStudio/
+├── Package.swift
+├── Sources/
+│   ├── SwiftStudio/              # Main executable
+│   │   └── main.swift
+│   └── SwiftStudioCore/          # Core library
+│       ├── SwiftStudioServer.swift
+│       ├── Tools/
+│       │   ├── ProjectTools.swift
+│       │   ├── CodeGenerator.swift
+│       │   ├── PlistTools.swift
+│       │   └── AssetTools.swift
+│       └── Models/
+│           └── SwiftStudioError.swift
+└── Tests/
+    └── SwiftStudioTests/
+```
+
+## License
+
+MIT
+
+## Contributing
+
+PRs welcome. Please follow Swift API Design Guidelines.
