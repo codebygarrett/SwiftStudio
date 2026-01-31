@@ -691,4 +691,223 @@ public actor CodeGenerator {
 
         return "Generated AppIntent at: \(outputPath)"
     }
+
+    // MARK: - CoreData Entity Generation
+
+    /// Generate a CoreData NSManagedObject subclass
+    public func generateCoreDataEntity(
+        name: String,
+        outputPath: String,
+        properties: String,
+        relationships: String?
+    ) async throws -> String {
+        var code = """
+        import Foundation
+        import CoreData
+
+        @objc(\(name))
+        public class \(name): NSManagedObject {
+
+        }
+
+        extension \(name) {
+
+            @nonobjc public class func fetchRequest() -> NSFetchRequest<\(name)> {
+                return NSFetchRequest<\(name)>(entityName: "\(name)")
+            }
+
+        """
+
+        // Parse properties (format: "name:String, age:Int16, isActive:Bool")
+        let propLines = properties.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        for prop in propLines {
+            let parts = prop.split(separator: ":").map { $0.trimmingCharacters(in: .whitespaces) }
+            if parts.count == 2 {
+                let propName = parts[0]
+                let propType = parts[1]
+                let isOptional = propType.hasSuffix("?")
+                let baseType = isOptional ? String(propType.dropLast()) : propType
+
+                // Map Swift types to CoreData attribute types
+                let coreDataType = mapToCoreDataType(baseType)
+
+                if isOptional {
+                    code += "    @NSManaged public var \(propName): \(coreDataType)?\n"
+                } else {
+                    code += "    @NSManaged public var \(propName): \(coreDataType)\n"
+                }
+            }
+        }
+
+        // Parse relationships if provided
+        if let rels = relationships {
+            code += "\n    // MARK: - Relationships\n\n"
+            let relLines = rels.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+            for rel in relLines {
+                // Format: "posts:[Post], author:User?"
+                let parts = rel.split(separator: ":").map { $0.trimmingCharacters(in: .whitespaces) }
+                if parts.count == 2 {
+                    let relName = parts[0]
+                    let relType = parts[1]
+
+                    if relType.hasPrefix("[") && relType.hasSuffix("]") {
+                        // To-many relationship
+                        let entityType = String(relType.dropFirst().dropLast())
+                        code += "    @NSManaged public var \(relName): NSSet?\n"
+                        code += """
+
+                        }
+
+                        // MARK: - \(relName.capitalized) Accessors
+
+                        extension \(name) {
+
+                            @objc(add\(relName.capitalized)Object:)
+                            @NSManaged public func addTo\(relName.capitalized)(_ value: \(entityType))
+
+                            @objc(remove\(relName.capitalized)Object:)
+                            @NSManaged public func removeFrom\(relName.capitalized)(_ value: \(entityType))
+
+                            @objc(add\(relName.capitalized):)
+                            @NSManaged public func addTo\(relName.capitalized)(_ values: NSSet)
+
+                            @objc(remove\(relName.capitalized):)
+                            @NSManaged public func removeFrom\(relName.capitalized)(_ values: NSSet)
+
+                        """
+                    } else {
+                        // To-one relationship
+                        let isOptional = relType.hasSuffix("?")
+                        let entityType = isOptional ? String(relType.dropLast()) : relType
+                        if isOptional {
+                            code += "    @NSManaged public var \(relName): \(entityType)?\n"
+                        } else {
+                            code += "    @NSManaged public var \(relName): \(entityType)\n"
+                        }
+                    }
+                }
+            }
+        }
+
+        if relationships == nil || !(relationships?.contains("[") ?? false) {
+            code += "}\n"
+        }
+
+        let url = URL(fileURLWithPath: outputPath)
+        try code.write(to: url, atomically: true, encoding: .utf8)
+
+        return "Generated CoreData entity at: \(outputPath)"
+    }
+
+    /// Generate a Swift extension file
+    public func generateExtension(
+        typeName: String,
+        outputPath: String,
+        conformances: String?,
+        methods: String
+    ) async throws -> String {
+        var code = "import Foundation\n\n"
+
+        // Extension declaration with optional conformances
+        if let conformances = conformances, !conformances.isEmpty {
+            code += "extension \(typeName): \(conformances) {\n\n"
+        } else {
+            code += "extension \(typeName) {\n\n"
+        }
+
+        // Parse methods (format: "methodName():ReturnType, anotherMethod(param:Type):ReturnType")
+        let methodLines = methods.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        for method in methodLines {
+            let parts = method.split(separator: ":").map { String($0).trimmingCharacters(in: .whitespaces) }
+            if parts.count >= 1 {
+                let methodSig = parts[0]
+                let returnType = parts.count > 1 ? parts.last! : "Void"
+
+                code += """
+                    func \(methodSig) -> \(returnType) {
+                        // TODO: Implement
+                        fatalError("Not implemented")
+                    }
+
+                """
+            }
+        }
+
+        code += "}\n"
+
+        let url = URL(fileURLWithPath: outputPath)
+        try code.write(to: url, atomically: true, encoding: .utf8)
+
+        return "Generated extension at: \(outputPath)"
+    }
+
+    /// Generate accessibility modifiers for a SwiftUI view
+    public func generateAccessibility(
+        viewCode: String,
+        outputPath: String
+    ) async throws -> String {
+        // This is a helper that adds accessibility modifiers to existing view code
+        var enhanced = viewCode
+
+        // Add common accessibility patterns
+        let accessibilityImports = """
+        // MARK: - Accessibility Helpers
+
+        extension View {
+            func accessibleButton(label: String, hint: String? = nil) -> some View {
+                self
+                    .accessibilityLabel(label)
+                    .accessibilityHint(hint ?? "")
+                    .accessibilityAddTraits(.isButton)
+            }
+
+            func accessibleImage(label: String) -> some View {
+                self
+                    .accessibilityLabel(label)
+                    .accessibilityAddTraits(.isImage)
+            }
+
+            func accessibleHeading(_ level: AccessibilityHeadingLevel = .h1) -> some View {
+                self
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityHeading(level)
+            }
+
+            func accessibleLink(label: String, destination: String) -> some View {
+                self
+                    .accessibilityLabel(label)
+                    .accessibilityHint("Opens \\(destination)")
+                    .accessibilityAddTraits(.isLink)
+            }
+        }
+
+        """
+
+        enhanced = accessibilityImports + "\n" + enhanced
+
+        let url = URL(fileURLWithPath: outputPath)
+        try enhanced.write(to: url, atomically: true, encoding: .utf8)
+
+        return "Generated accessibility helpers at: \(outputPath)"
+    }
+
+    // MARK: - Private Helpers
+
+    private func mapToCoreDataType(_ swiftType: String) -> String {
+        switch swiftType {
+        case "String": return "String"
+        case "Int", "Int64": return "Int64"
+        case "Int16": return "Int16"
+        case "Int32": return "Int32"
+        case "Double": return "Double"
+        case "Float": return "Float"
+        case "Bool": return "Bool"
+        case "Date": return "Date"
+        case "Data": return "Data"
+        case "UUID": return "UUID"
+        case "URL": return "URL"
+        case "Decimal": return "NSDecimalNumber"
+        default: return swiftType
+        }
+    }
 }

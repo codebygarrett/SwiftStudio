@@ -413,4 +413,156 @@ struct SwiftStudioTests {
             try? FileManager.default.removeItem(at: sourceImage)
         }
     }
+
+    // MARK: - Phase 3: Advanced Generation Tests
+
+    @Suite("CoreDataGeneration")
+    struct CoreDataGenerationTests {
+
+        @Test("CoreData entity generation")
+        func coreDataEntityGeneration() async throws {
+            let generator = CodeGenerator()
+            let tempDir = FileManager.default.temporaryDirectory
+            let outputPath = tempDir.appendingPathComponent("Person+CoreDataProperties.swift").path
+
+            let result = try await generator.generateCoreDataEntity(
+                name: "Person",
+                outputPath: outputPath,
+                properties: "name:String, age:Int16, email:String?",
+                relationships: nil
+            )
+
+            #expect(result.contains("Person"))
+
+            let content = try String(contentsOfFile: outputPath, encoding: .utf8)
+            #expect(content.contains("@objc(Person)"))
+            #expect(content.contains("NSManagedObject"))
+            #expect(content.contains("@NSManaged public var name"))
+            #expect(content.contains("fetchRequest"))
+
+            // Clean up
+            try? FileManager.default.removeItem(atPath: outputPath)
+        }
+
+        @Test("CoreData entity with relationships")
+        func coreDataWithRelationships() async throws {
+            let generator = CodeGenerator()
+            let tempDir = FileManager.default.temporaryDirectory
+            let outputPath = tempDir.appendingPathComponent("Author+CoreDataProperties.swift").path
+
+            let result = try await generator.generateCoreDataEntity(
+                name: "Author",
+                outputPath: outputPath,
+                properties: "name:String",
+                relationships: "books:[Book]"
+            )
+
+            #expect(result.contains("Author"))
+
+            let content = try String(contentsOfFile: outputPath, encoding: .utf8)
+            #expect(content.contains("NSSet"))
+            #expect(content.contains("addToBooks"))
+
+            // Clean up
+            try? FileManager.default.removeItem(atPath: outputPath)
+        }
+    }
+
+    @Suite("ExtensionGeneration")
+    struct ExtensionGenerationTests {
+
+        @Test("Extension generation")
+        func extensionGeneration() async throws {
+            let generator = CodeGenerator()
+            let tempDir = FileManager.default.temporaryDirectory
+            let outputPath = tempDir.appendingPathComponent("String+Helpers.swift").path
+
+            let result = try await generator.generateExtension(
+                typeName: "String",
+                outputPath: outputPath,
+                conformances: "CustomStringConvertible",
+                methods: "trimmed():String, isValidEmail():Bool"
+            )
+
+            #expect(result.contains("String+Helpers.swift"))
+
+            let content = try String(contentsOfFile: outputPath, encoding: .utf8)
+            #expect(content.contains("extension String: CustomStringConvertible"))
+            #expect(content.contains("func trimmed()"))
+            #expect(content.contains("func isValidEmail()"))
+
+            // Clean up
+            try? FileManager.default.removeItem(atPath: outputPath)
+        }
+    }
+
+    @Suite("TemplateTools")
+    struct TemplateToolsTests {
+
+        @Test("List templates")
+        func listTemplates() async throws {
+            let templateTools = TemplateTools()
+            let result = try await templateTools.listTemplates(category: nil)
+
+            #expect(result.contains("Available Templates"))
+            #expect(result.contains("swiftui-list-detail"))
+            #expect(result.contains("mvvm-feature"))
+        }
+
+        @Test("Search templates")
+        func searchTemplates() async throws {
+            let templateTools = TemplateTools()
+            let result = try await templateTools.searchSnippets(query: "MVVM")
+
+            #expect(result.contains("mvvm-feature"))
+        }
+
+        @Test("Apply template")
+        func applyTemplate() async throws {
+            let templateTools = TemplateTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let outputPath = tempDir.appendingPathComponent("ProductFeature.swift").path
+
+            let result = try await templateTools.applyTemplate(
+                templateId: "mvvm-feature",
+                variables: ["FeatureName": "Product"],
+                outputPath: outputPath
+            )
+
+            #expect(result.contains("Product"))
+
+            let content = try String(contentsOfFile: outputPath, encoding: .utf8)
+            #expect(content.contains("ProductModel"))
+            #expect(content.contains("ProductViewModel"))
+            #expect(content.contains("ProductView"))
+            #expect(!content.contains("{{FeatureName}}")) // No unsubstituted variables
+
+            // Clean up
+            try? FileManager.default.removeItem(atPath: outputPath)
+        }
+
+        @Test("Create custom template")
+        func createCustomTemplate() async throws {
+            let templateTools = TemplateTools()
+            let customCode = """
+            struct {{Name}}View: View {
+                var body: some View {
+                    Text("{{Title}}")
+                }
+            }
+            """
+
+            let result = try await templateTools.createTemplate(
+                id: "test-custom-view",
+                name: "Test Custom View",
+                description: "A test template",
+                category: "custom",
+                sourceCode: customCode,
+                variables: ["Name", "Title"]
+            )
+
+            #expect(result.contains("test-custom-view"))
+            #expect(result.contains("Variables: Name, Title"))
+        }
+    }
 }

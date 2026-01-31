@@ -15,6 +15,7 @@ public final class SwiftStudioServer: @unchecked Sendable {
     private let plistTools: PlistTools
     private let assetTools: AssetTools
     private let localizationTools: LocalizationTools
+    private let templateTools: TemplateTools
 
     public init() {
         self.projectTools = ProjectTools()
@@ -22,6 +23,7 @@ public final class SwiftStudioServer: @unchecked Sendable {
         self.plistTools = PlistTools()
         self.assetTools = AssetTools()
         self.localizationTools = LocalizationTools()
+        self.templateTools = TemplateTools()
     }
 
     /// Run the server using stdio transport
@@ -278,6 +280,113 @@ public final class SwiftStudioServer: @unchecked Sendable {
             intentDescription: intentDescription,
             parameters: parameters
         )
+    }
+
+    /// Generate a CoreData entity
+    @MCPTool(description: "Generate a CoreData NSManagedObject subclass")
+    public func generate_coredata_entity(
+        name: String,
+        outputPath: String,
+        properties: String,
+        relationships: String? = nil
+    ) async throws -> String {
+        try await codeGenerator.generateCoreDataEntity(
+            name: name,
+            outputPath: outputPath,
+            properties: properties,
+            relationships: relationships
+        )
+    }
+
+    /// Generate a Swift extension
+    @MCPTool(description: "Generate a Swift extension with methods")
+    public func generate_extension(
+        typeName: String,
+        outputPath: String,
+        conformances: String? = nil,
+        methods: String
+    ) async throws -> String {
+        try await codeGenerator.generateExtension(
+            typeName: typeName,
+            outputPath: outputPath,
+            conformances: conformances,
+            methods: methods
+        )
+    }
+
+    /// Generate accessibility helpers
+    @MCPTool(description: "Generate SwiftUI accessibility modifier helpers")
+    public func generate_accessibility(
+        viewCode: String,
+        outputPath: String
+    ) async throws -> String {
+        try await codeGenerator.generateAccessibility(
+            viewCode: viewCode,
+            outputPath: outputPath
+        )
+    }
+
+    // MARK: - Template Tools
+
+    /// List available code templates
+    @MCPTool(description: "List all available code templates")
+    public func template_list(
+        category: String? = nil
+    ) async throws -> String {
+        try await templateTools.listTemplates(category: category)
+    }
+
+    /// Apply a template with variable substitution
+    @MCPTool(description: "Generate code from a template with variable substitution")
+    public func template_apply(
+        templateId: String,
+        variables: String,
+        outputPath: String
+    ) async throws -> String {
+        // Parse variables from "key1:value1,key2:value2" format
+        var variablesDict: [String: String] = [:]
+        let pairs = variables.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        for pair in pairs {
+            let parts = pair.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            if parts.count == 2 {
+                variablesDict[parts[0]] = parts[1]
+            }
+        }
+
+        return try await templateTools.applyTemplate(
+            templateId: templateId,
+            variables: variablesDict,
+            outputPath: outputPath
+        )
+    }
+
+    /// Create a new reusable template
+    @MCPTool(description: "Save code as a reusable template")
+    public func template_create(
+        id: String,
+        name: String,
+        description: String,
+        category: String,
+        sourceCode: String,
+        variables: String
+    ) async throws -> String {
+        let variablesList = variables.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        return try await templateTools.createTemplate(
+            id: id,
+            name: name,
+            description: description,
+            category: category,
+            sourceCode: sourceCode,
+            variables: variablesList
+        )
+    }
+
+    /// Search templates by functionality
+    @MCPTool(description: "Search for code templates by functionality or keyword")
+    public func snippet_search(
+        query: String
+    ) async throws -> String {
+        try await templateTools.searchSnippets(query: query)
     }
 
     // MARK: - Plist Tools

@@ -57,18 +57,37 @@ The executable will be at `.build/release/SwiftStudio`.
 | `project_set_build_setting` | Modify build settings |
 | `project_add_capability` | Enable entitlements (push, iCloud, etc.) |
 
-### Code Generation (9 tools)
+### Code Generation (12 tools)
 
 | Tool | Description |
 |------|-------------|
 | `generate_swiftui_view` | SwiftUI view with optional ViewModel |
 | `generate_viewmodel` | Observable/ObservableObject class |
 | `generate_swiftdata_model` | @Model class with relationships |
+| `generate_coredata_entity` | NSManagedObject subclass |
 | `generate_api_client` | Async/await network client |
 | `generate_protocol` | Protocol with default extension |
+| `generate_extension` | Swift extension with methods |
 | `generate_test_file` | XCTest or Swift Testing scaffold |
 | `generate_widget` | WidgetKit timeline + views |
 | `generate_app_intent` | AppIntent for Shortcuts/Siri |
+| `generate_accessibility` | SwiftUI accessibility helpers |
+
+### Templates (4 tools)
+
+| Tool | Description |
+|------|-------------|
+| `template_list` | List available code templates |
+| `template_apply` | Generate from template with variables |
+| `template_create` | Save code as reusable template |
+| `snippet_search` | Search templates by functionality |
+
+**Built-in Templates:**
+- `swiftui-list-detail` - Master-detail navigation pattern
+- `mvvm-feature` - Complete MVVM module (View, ViewModel, Model, Service)
+- `async-repository` - Repository with caching and error handling
+- `coordinator-pattern` - Type-safe navigation coordinator
+- `form-validation` - SwiftUI form with field validation
 
 ### Plist & Metadata (6 tools)
 
@@ -148,7 +167,8 @@ SwiftStudio/
 │       │   ├── CodeGenerator.swift
 │       │   ├── PlistTools.swift
 │       │   ├── AssetTools.swift
-│       │   └── LocalizationTools.swift
+│       │   ├── LocalizationTools.swift
+│       │   └── TemplateTools.swift
 │       └── Models/
 │           └── SwiftStudioError.swift
 └── Tests/
