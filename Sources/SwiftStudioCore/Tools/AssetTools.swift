@@ -353,6 +353,127 @@ public actor AssetTools {
         """
     }
 
+    // MARK: - App Icon Generation
+
+    /// Generate app icon set from a source image
+    public func addAppIcon(
+        catalogPath: String,
+        sourcePath: String,
+        iconName: String = "AppIcon"
+    ) async throws -> String {
+        let catalogURL = URL(fileURLWithPath: catalogPath)
+        let iconSetURL = catalogURL.appendingPathComponent("\(iconName).appiconset")
+
+        // Create appiconset directory
+        try FileManager.default.createDirectory(at: iconSetURL, withIntermediateDirectories: true)
+
+        // Copy source image
+        let sourceURL = URL(fileURLWithPath: sourcePath)
+        let sourceFileName = sourceURL.lastPathComponent
+        let destURL = iconSetURL.appendingPathComponent(sourceFileName)
+
+        if !FileManager.default.fileExists(atPath: destURL.path) {
+            try FileManager.default.copyItem(at: sourceURL, to: destURL)
+        }
+
+        // Modern iOS app icon sizes (iOS 12+, single 1024x1024 source)
+        let images: [[String: Any]] = [
+            // iPhone
+            ["filename": sourceFileName, "idiom": "iphone", "scale": "2x", "size": "20x20"],
+            ["filename": sourceFileName, "idiom": "iphone", "scale": "3x", "size": "20x20"],
+            ["filename": sourceFileName, "idiom": "iphone", "scale": "2x", "size": "29x29"],
+            ["filename": sourceFileName, "idiom": "iphone", "scale": "3x", "size": "29x29"],
+            ["filename": sourceFileName, "idiom": "iphone", "scale": "2x", "size": "40x40"],
+            ["filename": sourceFileName, "idiom": "iphone", "scale": "3x", "size": "40x40"],
+            ["filename": sourceFileName, "idiom": "iphone", "scale": "2x", "size": "60x60"],
+            ["filename": sourceFileName, "idiom": "iphone", "scale": "3x", "size": "60x60"],
+            // iPad
+            ["filename": sourceFileName, "idiom": "ipad", "scale": "1x", "size": "20x20"],
+            ["filename": sourceFileName, "idiom": "ipad", "scale": "2x", "size": "20x20"],
+            ["filename": sourceFileName, "idiom": "ipad", "scale": "1x", "size": "29x29"],
+            ["filename": sourceFileName, "idiom": "ipad", "scale": "2x", "size": "29x29"],
+            ["filename": sourceFileName, "idiom": "ipad", "scale": "1x", "size": "40x40"],
+            ["filename": sourceFileName, "idiom": "ipad", "scale": "2x", "size": "40x40"],
+            ["filename": sourceFileName, "idiom": "ipad", "scale": "1x", "size": "76x76"],
+            ["filename": sourceFileName, "idiom": "ipad", "scale": "2x", "size": "76x76"],
+            ["filename": sourceFileName, "idiom": "ipad", "scale": "2x", "size": "83.5x83.5"],
+            // App Store
+            ["filename": sourceFileName, "idiom": "ios-marketing", "scale": "1x", "size": "1024x1024"],
+            // Mac
+            ["filename": sourceFileName, "idiom": "mac", "scale": "1x", "size": "16x16"],
+            ["filename": sourceFileName, "idiom": "mac", "scale": "2x", "size": "16x16"],
+            ["filename": sourceFileName, "idiom": "mac", "scale": "1x", "size": "32x32"],
+            ["filename": sourceFileName, "idiom": "mac", "scale": "2x", "size": "32x32"],
+            ["filename": sourceFileName, "idiom": "mac", "scale": "1x", "size": "128x128"],
+            ["filename": sourceFileName, "idiom": "mac", "scale": "2x", "size": "128x128"],
+            ["filename": sourceFileName, "idiom": "mac", "scale": "1x", "size": "256x256"],
+            ["filename": sourceFileName, "idiom": "mac", "scale": "2x", "size": "256x256"],
+            ["filename": sourceFileName, "idiom": "mac", "scale": "1x", "size": "512x512"],
+            ["filename": sourceFileName, "idiom": "mac", "scale": "2x", "size": "512x512"],
+        ]
+
+        let contents: [String: Any] = [
+            "images": images,
+            "info": ["author": "xcode", "version": 1]
+        ]
+
+        let contentsURL = iconSetURL.appendingPathComponent("Contents.json")
+        let data = try JSONSerialization.data(withJSONObject: contents, options: .prettyPrinted)
+        try data.write(to: contentsURL)
+
+        return """
+        Generated app icon set at: \(iconSetURL.path)
+        - Source: \(sourceFileName)
+        - Sizes: iPhone, iPad, Mac, App Store (1024x1024)
+        Note: Using single asset mode. Xcode will resize as needed.
+        For best results, provide a 1024x1024 PNG source image.
+        """
+    }
+
+    /// Add an SF Symbol configuration to asset catalog
+    public func addSymbol(
+        catalogPath: String,
+        symbolName: String,
+        systemName: String,
+        renderingMode: String = "template",
+        colors: [String]? = nil
+    ) async throws -> String {
+        let catalogURL = URL(fileURLWithPath: catalogPath)
+        let symbolSetURL = catalogURL.appendingPathComponent("\(symbolName).symbolset")
+
+        // Create symbolset directory
+        try FileManager.default.createDirectory(at: symbolSetURL, withIntermediateDirectories: true)
+
+        var symbolConfig: [String: Any] = [
+            "rendering-intent": renderingMode
+        ]
+
+        if let colors = colors, !colors.isEmpty {
+            // For multicolor or hierarchical rendering
+            symbolConfig["color-configuration"] = colors.map { ["color": $0] }
+        }
+
+        let contents: [String: Any] = [
+            "info": ["author": "xcode", "version": 1],
+            "symbols": [
+                [
+                    "idiom": "universal",
+                    "symbol": systemName
+                ]
+            ]
+        ]
+
+        let contentsURL = symbolSetURL.appendingPathComponent("Contents.json")
+        let data = try JSONSerialization.data(withJSONObject: contents, options: .prettyPrinted)
+        try data.write(to: contentsURL)
+
+        return """
+        Added symbol '\(symbolName)' to asset catalog
+        - System name: \(systemName)
+        - Rendering mode: \(renderingMode)
+        """
+    }
+
     // MARK: - Private Helpers
 
     private func parseColor(_ hex: String) throws -> [String: Any] {

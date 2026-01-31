@@ -81,15 +81,28 @@ The executable will be at `.build/release/SwiftStudio`.
 | `version_get` | Read current versions |
 | `version_bump` | Increment version/build |
 
-### Asset Management (5 tools)
+### Asset Management (7 tools)
 
 | Tool | Description |
 |------|-------------|
 | `assets_add_image` | Add image with 1x/2x/3x variants |
 | `assets_add_color` | Add color set (light/dark) |
+| `assets_add_app_icon` | Generate app icon set from 1024x1024 source |
+| `assets_add_symbol` | Add SF Symbol configuration |
 | `assets_list` | List catalog contents |
 | `assets_validate` | Check for missing variants |
 | `assets_export_constants` | Generate Swift constants |
+
+### Localization (6 tools)
+
+| Tool | Description |
+|------|-------------|
+| `strings_add_key` | Add localization key to .xcstrings |
+| `strings_update_translation` | Update translation for a language |
+| `strings_list_untranslated` | Find missing translations |
+| `strings_extract_from_code` | Scan Swift files for localizable strings |
+| `strings_export_xliff` | Export to XLIFF for translation |
+| `strings_import_xliff` | Import translations from XLIFF |
 
 ## Example Workflow
 
@@ -134,7 +147,8 @@ SwiftStudio/
 │       │   ├── ProjectTools.swift
 │       │   ├── CodeGenerator.swift
 │       │   ├── PlistTools.swift
-│       │   └── AssetTools.swift
+│       │   ├── AssetTools.swift
+│       │   └── LocalizationTools.swift
 │       └── Models/
 │           └── SwiftStudioError.swift
 └── Tests/

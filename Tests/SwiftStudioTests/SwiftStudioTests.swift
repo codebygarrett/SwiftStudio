@@ -233,4 +233,184 @@ struct SwiftStudioTests {
         #expect("my_test_name".camelCased() == "myTestName")
         #expect("SimpleTest".camelCased() == "simpletest")
     }
+
+    // MARK: - Localization Tests
+
+    @Suite("LocalizationTools")
+    struct LocalizationToolsTests {
+
+        @Test("String catalog key addition")
+        func stringCatalogKeyAddition() async throws {
+            let locTools = LocalizationTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let catalogPath = tempDir.appendingPathComponent("Localizable.xcstrings")
+
+            let result = try await locTools.addKey(
+                catalogPath: catalogPath.path,
+                key: "welcome_message",
+                defaultValue: "Welcome!",
+                comment: "Greeting shown on launch"
+            )
+
+            #expect(result.contains("welcome_message"))
+            #expect(result.contains("Welcome!"))
+
+            // Verify catalog was created
+            #expect(FileManager.default.fileExists(atPath: catalogPath.path))
+
+            // Verify contents
+            let data = try Data(contentsOf: catalogPath)
+            let catalog = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let strings = catalog?["strings"] as? [String: Any]
+            #expect(strings?["welcome_message"] != nil)
+
+            // Clean up
+            try? FileManager.default.removeItem(at: catalogPath)
+        }
+
+        @Test("Translation update")
+        func translationUpdate() async throws {
+            let locTools = LocalizationTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let catalogPath = tempDir.appendingPathComponent("Translations.xcstrings")
+
+            // First add a key
+            _ = try await locTools.addKey(
+                catalogPath: catalogPath.path,
+                key: "hello",
+                defaultValue: "Hello",
+                comment: nil
+            )
+
+            // Then add a Spanish translation
+            let result = try await locTools.updateTranslation(
+                catalogPath: catalogPath.path,
+                key: "hello",
+                language: "es",
+                value: "Hola",
+                state: "translated"
+            )
+
+            #expect(result.contains("es"))
+            #expect(result.contains("Hola"))
+
+            // Verify the translation was saved
+            let data = try Data(contentsOf: URL(fileURLWithPath: catalogPath.path))
+            let catalog = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let strings = catalog?["strings"] as? [String: Any]
+            let helloEntry = strings?["hello"] as? [String: Any]
+            let localizations = helloEntry?["localizations"] as? [String: Any]
+            let esEntry = localizations?["es"] as? [String: Any]
+            #expect(esEntry != nil)
+
+            // Clean up
+            try? FileManager.default.removeItem(atPath: catalogPath.path)
+        }
+
+        @Test("List untranslated strings")
+        func listUntranslated() async throws {
+            let locTools = LocalizationTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let catalogPath = tempDir.appendingPathComponent("Missing.xcstrings")
+
+            // Add keys with only English
+            _ = try await locTools.addKey(
+                catalogPath: catalogPath.path,
+                key: "greeting",
+                defaultValue: "Hello",
+                comment: nil
+            )
+            _ = try await locTools.addKey(
+                catalogPath: catalogPath.path,
+                key: "farewell",
+                defaultValue: "Goodbye",
+                comment: nil
+            )
+
+            // Check for missing French translations
+            let result = try await locTools.listUntranslated(
+                catalogPath: catalogPath.path,
+                language: "fr"
+            )
+
+            #expect(result.contains("Missing translations"))
+            #expect(result.contains("greeting"))
+            #expect(result.contains("farewell"))
+
+            // Clean up
+            try? FileManager.default.removeItem(atPath: catalogPath.path)
+        }
+
+        @Test("String extraction from code")
+        func stringExtraction() async throws {
+            let locTools = LocalizationTools()
+            let tempDir = FileManager.default.temporaryDirectory
+
+            // Create a sample Swift file
+            let swiftFile = tempDir.appendingPathComponent("Sample.swift")
+            let swiftCode = """
+            import SwiftUI
+
+            struct ContentView: View {
+                var body: some View {
+                    VStack {
+                        Text("Hello, World!")
+                        Text("Welcome to the app")
+                    }
+                }
+            }
+            """
+            try swiftCode.write(to: swiftFile, atomically: true, encoding: .utf8)
+
+            let result = try await locTools.extractFromCode(
+                sourcePath: swiftFile.path,
+                outputPath: nil
+            )
+
+            #expect(result.contains("Hello, World!"))
+            #expect(result.contains("Welcome to the app"))
+
+            // Clean up
+            try? FileManager.default.removeItem(at: swiftFile)
+        }
+    }
+
+    // MARK: - App Icon Tests
+
+    @Suite("AppIconTests")
+    struct AppIconTests {
+
+        @Test("App icon set creation")
+        func appIconCreation() async throws {
+            let assetTools = AssetTools()
+            let tempDir = FileManager.default.temporaryDirectory
+            let catalogPath = tempDir.appendingPathComponent("AppAssets.xcassets")
+
+            // Create catalog
+            try FileManager.default.createDirectory(at: catalogPath, withIntermediateDirectories: true)
+
+            // Create a dummy source image
+            let sourceImage = tempDir.appendingPathComponent("icon-source.png")
+            // Create minimal PNG data (1x1 pixel)
+            let pngData = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+            try pngData.write(to: sourceImage)
+
+            let result = try await assetTools.addAppIcon(
+                catalogPath: catalogPath.path,
+                sourcePath: sourceImage.path,
+                iconName: "AppIcon"
+            )
+
+            #expect(result.contains("AppIcon"))
+            #expect(result.contains("1024x1024"))
+
+            // Verify appiconset was created
+            let iconSetPath = catalogPath.appendingPathComponent("AppIcon.appiconset")
+            #expect(FileManager.default.fileExists(atPath: iconSetPath.path))
+
+            // Clean up
+            try? FileManager.default.removeItem(at: catalogPath)
+            try? FileManager.default.removeItem(at: sourceImage)
+        }
+    }
 }

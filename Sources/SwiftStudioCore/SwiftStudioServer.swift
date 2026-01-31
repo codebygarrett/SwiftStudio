@@ -14,12 +14,14 @@ public final class SwiftStudioServer: @unchecked Sendable {
     private let codeGenerator: CodeGenerator
     private let plistTools: PlistTools
     private let assetTools: AssetTools
+    private let localizationTools: LocalizationTools
 
     public init() {
         self.projectTools = ProjectTools()
         self.codeGenerator = CodeGenerator()
         self.plistTools = PlistTools()
         self.assetTools = AssetTools()
+        self.localizationTools = LocalizationTools()
     }
 
     /// Run the server using stdio transport
@@ -413,6 +415,125 @@ public final class SwiftStudioServer: @unchecked Sendable {
         try await assetTools.exportConstants(
             catalogPath: catalogPath,
             outputPath: outputPath
+        )
+    }
+
+    /// Generate app icon set from source image
+    @MCPTool(description: "Generate an app icon set from a 1024x1024 source image")
+    public func assets_add_app_icon(
+        catalogPath: String,
+        sourcePath: String,
+        iconName: String = "AppIcon"
+    ) async throws -> String {
+        try await assetTools.addAppIcon(
+            catalogPath: catalogPath,
+            sourcePath: sourcePath,
+            iconName: iconName
+        )
+    }
+
+    /// Add SF Symbol configuration to asset catalog
+    @MCPTool(description: "Add an SF Symbol configuration to asset catalog")
+    public func assets_add_symbol(
+        catalogPath: String,
+        symbolName: String,
+        systemName: String,
+        renderingMode: String = "template"
+    ) async throws -> String {
+        try await assetTools.addSymbol(
+            catalogPath: catalogPath,
+            symbolName: symbolName,
+            systemName: systemName,
+            renderingMode: renderingMode,
+            colors: nil
+        )
+    }
+
+    // MARK: - Localization Tools
+
+    /// Add a localization key to a string catalog
+    @MCPTool(description: "Add a localization key to a .xcstrings string catalog")
+    public func strings_add_key(
+        catalogPath: String,
+        key: String,
+        defaultValue: String,
+        comment: String? = nil
+    ) async throws -> String {
+        try await localizationTools.addKey(
+            catalogPath: catalogPath,
+            key: key,
+            defaultValue: defaultValue,
+            comment: comment
+        )
+    }
+
+    /// Update a translation for a specific language
+    @MCPTool(description: "Update a translation for a specific language in string catalog")
+    public func strings_update_translation(
+        catalogPath: String,
+        key: String,
+        language: String,
+        value: String,
+        state: String = "translated"
+    ) async throws -> String {
+        try await localizationTools.updateTranslation(
+            catalogPath: catalogPath,
+            key: key,
+            language: language,
+            value: value,
+            state: state
+        )
+    }
+
+    /// List untranslated strings for a language
+    @MCPTool(description: "Find missing translations for a specific language")
+    public func strings_list_untranslated(
+        catalogPath: String,
+        language: String
+    ) async throws -> String {
+        try await localizationTools.listUntranslated(
+            catalogPath: catalogPath,
+            language: language
+        )
+    }
+
+    /// Extract localizable strings from source code
+    @MCPTool(description: "Scan Swift source files for localizable strings")
+    public func strings_extract_from_code(
+        sourcePath: String,
+        outputPath: String? = nil
+    ) async throws -> String {
+        try await localizationTools.extractFromCode(
+            sourcePath: sourcePath,
+            outputPath: outputPath
+        )
+    }
+
+    /// Export string catalog to XLIFF format
+    @MCPTool(description: "Export string catalog to XLIFF for translation")
+    public func strings_export_xliff(
+        catalogPath: String,
+        outputPath: String,
+        sourceLanguage: String = "en",
+        targetLanguage: String
+    ) async throws -> String {
+        try await localizationTools.exportXLIFF(
+            catalogPath: catalogPath,
+            outputPath: outputPath,
+            sourceLanguage: sourceLanguage,
+            targetLanguage: targetLanguage
+        )
+    }
+
+    /// Import translations from XLIFF
+    @MCPTool(description: "Import translations from XLIFF back into string catalog")
+    public func strings_import_xliff(
+        xliffPath: String,
+        catalogPath: String
+    ) async throws -> String {
+        try await localizationTools.importXLIFF(
+            xliffPath: xliffPath,
+            catalogPath: catalogPath
         )
     }
 }
